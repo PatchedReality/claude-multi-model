@@ -122,6 +122,64 @@ else
     echo "   ❌ LM Studio CLI not found"
 fi
 
+# Check Ollama Server (for local Ollama models)
+echo ""
+echo "🦙 Ollama Server (Port 11434):"
+if nc -z 127.0.0.1 11434 2>/dev/null; then
+    echo "   ✅ Running"
+
+    if curl -sf --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
+        echo "   ✅ API responding"
+
+        # Show available models
+        MODELS_JSON=$(curl -sf --max-time 2 http://127.0.0.1:11434/api/tags 2>/dev/null)
+        if [ -n "$MODELS_JSON" ]; then
+            MODEL_COUNT=$(echo "$MODELS_JSON" | grep -o '"name"' | wc -l | tr -d ' ')
+            if [ "$MODEL_COUNT" -gt 0 ]; then
+                echo "   📦 Available models: $MODEL_COUNT"
+                echo "$MODELS_JSON" | grep -o '"name":"[^"]*"' | sed 's/"name":"/      • /' | sed 's/"$//' | head -5
+            else
+                echo "   📦 No models available"
+            fi
+        fi
+    else
+        echo "   ⚠️  API not responding"
+    fi
+else
+    echo "   ❌ Not running"
+fi
+
+# Check Osaurus Server (for local Osaurus models)
+echo ""
+echo "🦖 Osaurus Server (Port 1337):"
+if nc -z 127.0.0.1 1337 2>/dev/null; then
+    echo "   ✅ Running"
+
+    if curl -sf --max-time 2 http://127.0.0.1:1337/v1/models >/dev/null 2>&1; then
+        echo "   ✅ API responding"
+
+        # Show available models
+        MODELS_JSON=$(curl -sf --max-time 2 http://127.0.0.1:1337/v1/models 2>/dev/null)
+        if [ -n "$MODELS_JSON" ]; then
+            MODEL_COUNT=$(echo "$MODELS_JSON" | grep -o '"id"' | wc -l | tr -d ' ')
+            if [ "$MODEL_COUNT" -gt 0 ]; then
+                echo "   📦 Available models: $MODEL_COUNT"
+                echo "$MODELS_JSON" | grep -o '"id":"[^"]*"' | sed 's/"id":"/      • /' | sed 's/"$//' | head -5
+            else
+                echo "   📦 No models available"
+            fi
+        fi
+    else
+        echo "   ⚠️  API not responding"
+    fi
+else
+    echo "   ❌ Not running"
+    # Check if app is running but server not started
+    if pgrep -f "Osaurus.app" > /dev/null 2>&1; then
+        echo "   ℹ️  App is running - click START button to start server"
+    fi
+fi
+
 # Summary
 echo ""
 echo "===================="

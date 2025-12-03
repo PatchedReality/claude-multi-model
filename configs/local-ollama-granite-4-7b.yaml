@@ -1,0 +1,44 @@
+# Ollama IBM Granite 4 7B-A1B-H Configuration (Direct Connection for Codex)
+# Model: granite4:7b-a1b-h (enhanced instruction following, tool-calling, 7B parameters)
+model_list:
+  - model_name: granite-4-7b-ollama
+    litellm_params:
+      model: ollama/granite4:7b-a1b-h
+      api_base: http://127.0.0.1:11434
+      api_key: dummy-key
+
+litellm_settings:
+  success_callback: []
+  failure_callback: []
+  request_timeout: 300
+  drop_params: false
+
+general_settings:
+  master_key: dummy-key
+  completion_model: granite-4-7b-ollama
+
+# Ollama Configuration
+ollama_config:
+  model_name: "granite4:7b-a1b-h"
+  server_port: 11434
+  context_length: 8192
+  quantization: "Q4_K_M"
+
+# Model info
+model_info:
+  name: "IBM Granite 4 7B-A1B-H (Ollama)"
+  type: "local"
+  provider: "Ollama"
+  context_length: 8192
+  parameters: "7B"
+  capabilities: ["instruction_following", "tool_calling", "function_calling", "summarization", "text_classification", "question_answering", "rag", "code_tasks", "multilingual_dialog", "fim_code_completion"]
+  memory_requirement: "~4-5GB RAM (Q4_K_M quantization)"
+  cost: "Free (local inference)"
+  performance: "Improved instruction following and tool-calling with enhanced performance and efficiency"
+  notes: "IBM Granite 4 with enhanced instruction following and tool-calling capabilities. 7B parameters with 1B attention heads for improved performance. Direct connection bypasses LiteLLM JSON formatting issues."
+
+# Alias configuration
+alias_config:
+  alias_name: "claude-ollama-granite-4-7b"
+  runner_type: "local_ollama_direct"
+  description: "IBM Granite 4 7B-A1B-H via Ollama (direct, 4GB, enhanced tools)"

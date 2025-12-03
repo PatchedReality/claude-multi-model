@@ -1,0 +1,45 @@
+# Osaurus IBM Granite 8B Code Instruct Configuration (Direct Connection for Codex)
+# Model URL: https://huggingface.co/mlx-community/granite-8b-code-instruct-8bit
+model_list:
+  - model_name: granite-8b-osaurus
+    litellm_params:
+      model: openai/granite-8b-code-instruct-8bit
+      api_base: http://127.0.0.1:1337/v1
+      api_key: dummy-key
+
+litellm_settings:
+  success_callback: []
+  failure_callback: []
+  request_timeout: 300
+  drop_params: false
+
+general_settings:
+  master_key: dummy-key
+  completion_model: granite-8b-osaurus
+
+# Osaurus Configuration
+osaurus_config:
+  model_id: "mlx-community/granite-8b-code-instruct-8bit"
+  server_port: 1337
+  model_storage: "~/MLXModels"
+  context_length: 8192
+  quantization: "8-bit"
+
+# Model info
+model_info:
+  name: "IBM Granite 8B Code Instruct (Osaurus)"
+  type: "local"
+  provider: "Osaurus (MLX)"
+  context_length: 8192
+  parameters: "8B"
+  capabilities: ["code_generation", "tool_calling", "general_chat", "reasoning"]
+  memory_requirement: "~6-7GB RAM (8-bit quantization)"
+  cost: "Free (local inference)"
+  performance: "Fast and efficient with MLX acceleration, optimized for code and tool calling"
+  notes: "IBM Granite 8B code instruct model with enhanced tool calling. Direct connection bypasses LiteLLM JSON formatting issues."
+
+# Alias configuration
+alias_config:
+  alias_name: "claude-osaurus-granite-8b"
+  runner_type: "local_osaurus_direct"
+  description: "IBM Granite 8B Code via Osaurus (direct, 6GB, tools)"

@@ -1,0 +1,45 @@
+# Osaurus IBM Granite 4.0 H Tiny 8-bit Configuration (Direct Connection for Codex)
+# Model URL: https://huggingface.co/lmstudio-community/granite-4.0-h-tiny-MLX-8bit
+model_list:
+  - model_name: granite-4-7b-osaurus
+    litellm_params:
+      model: openai/granite-4.0-h-tiny-MLX-8bit
+      api_base: http://127.0.0.1:1337/v1
+      api_key: dummy-key
+
+litellm_settings:
+  success_callback: []
+  failure_callback: []
+  request_timeout: 300
+  drop_params: false
+
+general_settings:
+  master_key: dummy-key
+  completion_model: granite-4-7b-osaurus
+
+# Osaurus Configuration
+osaurus_config:
+  model_id: "lmstudio-community/granite-4.0-h-tiny-MLX-8bit"
+  server_port: 1337
+  model_storage: "~/MLXModels"
+  context_length: 8192
+  quantization: "8-bit"
+
+# Model info
+model_info:
+  name: "IBM Granite 4.0 H Tiny 7B (Osaurus)"
+  type: "local"
+  provider: "Osaurus (MLX)"
+  context_length: 8192
+  parameters: "7B"
+  capabilities: ["instruction_following", "tool_calling", "function_calling", "summarization", "text_classification", "question_answering", "rag", "code_tasks", "multilingual_dialog", "fim_code_completion"]
+  memory_requirement: "~6-7GB RAM (8-bit quantization)"
+  cost: "Free (local inference)"
+  performance: "Fast and efficient with MLX acceleration, enhanced instruction following and tool calling"
+  notes: "IBM Granite 4.0 H Tiny 7B model with enhanced tool calling. 8-bit quantization for quality. Direct connection bypasses LiteLLM JSON formatting issues."
+
+# Alias configuration
+alias_config:
+  alias_name: "claude-osaurus-granite-4-7b"
+  runner_type: "local_osaurus_direct"
+  description: "IBM Granite 4.0 H Tiny 7B via Osaurus (direct, 6GB, enhanced tools)"

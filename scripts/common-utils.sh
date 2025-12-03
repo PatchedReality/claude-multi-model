@@ -43,6 +43,18 @@ get_runner_script() {
         "local_lmstudio")
             echo "start-lmstudio.sh"
             ;;
+        "local_osaurus")
+            echo "start-osaurus.sh"
+            ;;
+        "local_osaurus_direct")
+            echo "start-osaurus-direct.sh"
+            ;;
+        "local_ollama")
+            echo "start-ollama.sh"
+            ;;
+        "local_ollama_direct")
+            echo "start-ollama-direct.sh"
+            ;;
         "remote_litellm")
             echo "start-remote.sh"
             ;;
@@ -65,13 +77,17 @@ get_runner_script() {
 
 # Categorize configs by runner type
 # Usage: categorize_configs result_var_prefix
-# Creates arrays: ${prefix}_local_mlx, ${prefix}_local_lmstudio, ${prefix}_remote_litellm, ${prefix}_remote_zai
+# Creates arrays: ${prefix}_local_mlx, ${prefix}_local_lmstudio, ${prefix}_local_ollama, ${prefix}_local_osaurus, ${prefix}_remote_litellm, ${prefix}_remote_zai
 categorize_configs() {
     local prefix="$1"
 
     # Initialize arrays
     eval "${prefix}_local_mlx=()"
     eval "${prefix}_local_lmstudio=()"
+    eval "${prefix}_local_ollama=()"
+    eval "${prefix}_local_ollama_direct=()"
+    eval "${prefix}_local_osaurus=()"
+    eval "${prefix}_local_osaurus_direct=()"
     eval "${prefix}_remote_litellm=()"
     eval "${prefix}_remote_zai=()"
 
@@ -96,6 +112,18 @@ categorize_configs() {
                         ;;
                     "local_lmstudio")
                         eval "${prefix}_local_lmstudio+=(\"\$config_entry\")"
+                        ;;
+                    "local_ollama")
+                        eval "${prefix}_local_ollama+=(\"\$config_entry\")"
+                        ;;
+                    "local_ollama_direct")
+                        eval "${prefix}_local_ollama_direct+=(\"\$config_entry\")"
+                        ;;
+                    "local_osaurus")
+                        eval "${prefix}_local_osaurus+=(\"\$config_entry\")"
+                        ;;
+                    "local_osaurus_direct")
+                        eval "${prefix}_local_osaurus_direct+=(\"\$config_entry\")"
                         ;;
                     "remote_litellm")
                         eval "${prefix}_remote_litellm+=(\"\$config_entry\")"
@@ -154,10 +182,11 @@ count_configs_by_type() {
 
     local mlx_count=$(eval "echo \${#${prefix}_local_mlx[@]}")
     local lmstudio_count=$(eval "echo \${#${prefix}_local_lmstudio[@]}")
+    local osaurus_count=$(eval "echo \${#${prefix}_local_osaurus[@]}")
     local litellm_count=$(eval "echo \${#${prefix}_remote_litellm[@]}")
     local zai_count=$(eval "echo \${#${prefix}_remote_zai[@]}")
 
-    echo "mlx:$mlx_count lmstudio:$lmstudio_count litellm:$litellm_count zai:$zai_count"
+    echo "mlx:$mlx_count lmstudio:$lmstudio_count osaurus:$osaurus_count litellm:$litellm_count zai:$zai_count"
 }
 
 # Logging functions
@@ -285,17 +314,26 @@ require_command() {
 # Stop all AI services (unified stop function)
 stop_all_services() {
     local stopped=0
+    local failed=0
 
     log_with_time "🛑 Stopping all AI services..."
 
     # Stop LiteLLM Proxy
-    if stop_process_by_pidfile "litellm-proxy.pid" "LiteLLM Proxy"; then
-        stopped=1
+    if [ -f "litellm-proxy.pid" ]; then
+        if stop_process_by_pidfile "litellm-proxy.pid" "LiteLLM Proxy"; then
+            stopped=1
+        else
+            failed=1
+        fi
     fi
 
     # Stop MLX Server
-    if stop_process_by_pidfile "mlx-server.pid" "MLX Server"; then
-        stopped=1
+    if [ -f "mlx-server.pid" ]; then
+        if stop_process_by_pidfile "mlx-server.pid" "MLX Server"; then
+            stopped=1
+        else
+            failed=1
+        fi
     fi
 
     # Stop LM Studio server and unload models
@@ -312,10 +350,24 @@ stop_all_services() {
 
         # Unload any loaded models
         log_with_time "📝 Unloading LM Studio models..."
-        "$lms_path" unload --all >/dev/null 2>&1 || true
+        if "$lms_path" unload --all >/dev/null 2>&1; then
+            stopped=1
+        fi
         sleep 1
+    fi
+
+    # Stop Osaurus server
+    if stop_process_by_pidfile "osaurus-server.pid" "Osaurus Server"; then
         stopped=1
     fi
+    # Note: We don't auto-stop Osaurus GUI server as it's user-managed
+    # Users should manually stop it via the GUI if needed
+
+    # Stop Ollama server (only if started by our scripts)
+    if stop_process_by_pidfile "ollama-server.pid" "Ollama Server"; then
+        stopped=1
+    fi
+    # Note: Ollama is designed to run persistently - stop manually if needed via Activity Monitor
 
     # Clean up legacy PID files
     for pid_file in glm-*.pid; do
@@ -334,10 +386,33 @@ stop_all_services() {
         rm -f temp-config.txt
     fi
 
-    if [ $stopped -eq 1 ]; then
-        log_with_time "✅ All services stopped successfully!"
+    # Report results
+    if [ $failed -eq 1 ]; then
+        log_with_time "⚠️  Some services failed to stop - check processes manually"
+        return 1
+    elif [ $stopped -eq 1 ]; then
+        log_with_time "✅ Services stopped successfully!"
     else
         log_with_time "ℹ️  No running services found"
+    fi
+
+    # Check for persistent services and inform user
+    local persistent_running=false
+    if pgrep -f "ollama serve" > /dev/null 2>&1; then
+        if [ "$persistent_running" = false ]; then
+            echo ""
+            log_with_time "ℹ️  Persistent services still running (by design):"
+            persistent_running=true
+        fi
+        echo "   🦙 Ollama - stop manually if needed: pkill -f 'ollama serve'"
+    fi
+    if pgrep -fi "osaurus" > /dev/null 2>&1; then
+        if [ "$persistent_running" = false ]; then
+            echo ""
+            log_with_time "ℹ️  Persistent services still running (by design):"
+            persistent_running=true
+        fi
+        echo "   🦖 Osaurus - stop manually via GUI app"
     fi
 
     return 0

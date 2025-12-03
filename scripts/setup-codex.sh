@@ -25,7 +25,7 @@ categorize_configs "configs"
 
 profiles=()
 
-declare -a source_arrays=(configs_local_mlx[@] configs_local_lmstudio[@] configs_remote_litellm[@])
+declare -a source_arrays=(configs_local_mlx[@] configs_local_lmstudio[@] configs_local_ollama[@] configs_local_ollama_direct[@] configs_local_osaurus[@] configs_local_osaurus_direct[@] configs_remote_litellm[@])
 
 get_completion_model() {
     local file="$1"
@@ -51,7 +51,28 @@ build_profile_id() {
     fi
 }
 
+get_provider_id() {
+    local runner_type="$1"
+    case "$runner_type" in
+        local_ollama_direct)
+            echo "ollama_direct"
+            ;;
+        local_osaurus_direct)
+            echo "osaurus_direct"
+            ;;
+        *)
+            echo "claude_multi_model_proxy"
+            ;;
+    esac
+}
+
 for array_ref in "${source_arrays[@]}"; do
+    # Check if array exists and has elements
+    eval "array_size=\${#${array_ref}}"
+    if [ "$array_size" -eq 0 ]; then
+        continue
+    fi
+
     for entry in "${!array_ref}"; do
         parse_config_entry "$entry" "config"
         profile_alias="$config_alias_name"
@@ -63,7 +84,8 @@ for array_ref in "${source_arrays[@]}"; do
         fi
 
         profile_id=$(build_profile_id "$profile_alias")
-        profiles+=("$profile_id|$completion_model|$profile_alias|$config_description")
+        provider_id=$(get_provider_id "$config_runner_type")
+        profiles+=("$profile_id|$completion_model|$profile_alias|$config_description|$provider_id")
     done
 done
 
@@ -82,6 +104,9 @@ TMP_GENERATED=$(mktemp)
     echo "# Note: The default 'codex' command is not modified by this config."
     echo "# Use the generated 'codex-*' aliases which specify --profile explicitly."
     echo ""
+
+    # Generate all three providers
+    echo "# LiteLLM Proxy (for remote models and Claude Code)"
     echo "[$PROVIDER_TABLE]"
     echo "name = \"$PROVIDER_NAME\""
     echo "base_url = \"$PROVIDER_BASE_URL\""
@@ -89,9 +114,29 @@ TMP_GENERATED=$(mktemp)
     echo "wire_api = \"chat\""
     echo "request_max_retries = 4"
     echo "stream_idle_timeout_ms = 300000"
+    echo ""
+
+    echo "# Direct Ollama (for Codex local models)"
+    echo "[model_providers.ollama_direct]"
+    echo "name = \"Ollama Direct (No LiteLLM)\""
+    echo "base_url = \"http://127.0.0.1:11434/v1\""
+    echo "api_key = \"dummy-key\""
+    echo "wire_api = \"chat\""
+    echo "request_max_retries = 4"
+    echo "stream_idle_timeout_ms = 300000"
+    echo ""
+
+    echo "# Direct Osaurus (for Codex local models)"
+    echo "[model_providers.osaurus_direct]"
+    echo "name = \"Osaurus Direct (No LiteLLM)\""
+    echo "base_url = \"http://127.0.0.1:1337/v1\""
+    echo "api_key = \"dummy-key\""
+    echo "wire_api = \"chat\""
+    echo "request_max_retries = 4"
+    echo "stream_idle_timeout_ms = 300000"
 
     for profile_entry in "${profiles[@]}"; do
-        IFS='|' read -r profile_id completion_model profile_alias profile_description <<< "$profile_entry"
+        IFS='|' read -r profile_id completion_model profile_alias profile_description provider_id <<< "$profile_entry"
         echo ""
         if [ -n "$profile_description" ]; then
             echo "# Source config: $profile_alias - $profile_description"
@@ -100,7 +145,7 @@ TMP_GENERATED=$(mktemp)
         fi
         echo "[profiles.\"$profile_id\"]"
         echo "model = \"$completion_model\""
-        echo "model_provider = \"$PROVIDER_ID\""
+        echo "model_provider = \"$provider_id\""
         echo "approval_policy = \"$DEFAULT_APPROVAL\""
     done
 

@@ -1,0 +1,44 @@
+# Ollama IBM Granite 8B Code Instruct Configuration (Direct Connection for Codex)
+# Model: granite-code:8b (128K context, code specialist)
+model_list:
+  - model_name: granite-8b-ollama
+    litellm_params:
+      model: ollama/granite-code:8b
+      api_base: http://127.0.0.1:11434
+      api_key: dummy-key
+
+litellm_settings:
+  success_callback: []
+  failure_callback: []
+  request_timeout: 300
+  drop_params: false
+
+general_settings:
+  master_key: dummy-key
+  completion_model: granite-8b-ollama
+
+# Ollama Configuration
+ollama_config:
+  model_name: "granite-code:8b"
+  server_port: 11434
+  context_length: 128000
+  quantization: "Q4_K_M"
+
+# Model info
+model_info:
+  name: "IBM Granite Code 8B (Ollama)"
+  type: "local"
+  provider: "Ollama"
+  context_length: 128000
+  parameters: "8B"
+  capabilities: ["code_generation", "tool_calling", "general_chat", "reasoning", "long_context"]
+  memory_requirement: "~5-6GB RAM (Q4_K_M quantization)"
+  cost: "Free (local inference)"
+  performance: "Stable and reliable with Ollama runtime, optimized for code and tool calling, 128K context window"
+  notes: "IBM Granite Code 8B model with enhanced tool calling. Direct connection bypasses LiteLLM JSON formatting issues."
+
+# Alias configuration
+alias_config:
+  alias_name: "claude-ollama-granite-8b"
+  runner_type: "local_ollama_direct"
+  description: "IBM Granite Code 8B via Ollama (direct, 5GB, 128K ctx)"

@@ -25,16 +25,33 @@ codex_profile_runner() {
     case "\$runner_type" in
         local_mlx)
             "\$AI_DIR/scripts/start-local.sh" "\$AI_DIR/configs/\$config_basename" || return \$?
+            env LITELLM_API_KEY="\${LITELLM_API_KEY:-dummy-key}" codex --profile "\$profile" "\$@"
             ;;
         local_lmstudio)
             "\$AI_DIR/scripts/start-lmstudio.sh" "\$AI_DIR/configs/\$config_basename" || return \$?
+            env LITELLM_API_KEY="\${LITELLM_API_KEY:-dummy-key}" codex --profile "\$profile" "\$@"
+            ;;
+        local_ollama)
+            "\$AI_DIR/scripts/start-ollama.sh" "\$AI_DIR/configs/\$config_basename" || return \$?
+            env LITELLM_API_KEY="\${LITELLM_API_KEY:-dummy-key}" codex --profile "\$profile" "\$@"
+            ;;
+        local_ollama_direct)
+            "\$AI_DIR/scripts/start-ollama-direct.sh" "\$AI_DIR/configs/\$config_basename" || return \$?
+            codex --profile "\$profile" "\$@"
+            ;;
+        local_osaurus)
+            "\$AI_DIR/scripts/start-osaurus.sh" "\$AI_DIR/configs/\$config_basename" || return \$?
+            env LITELLM_API_KEY="\${LITELLM_API_KEY:-dummy-key}" codex --profile "\$profile" "\$@"
+            ;;
+        local_osaurus_direct)
+            "\$AI_DIR/scripts/start-osaurus-direct.sh" "\$AI_DIR/configs/\$config_basename" || return \$?
+            codex --profile "\$profile" "\$@"
             ;;
         remote_litellm)
             "\$AI_DIR/scripts/start-remote.sh" "\$AI_DIR/configs/\$config_basename" || return \$?
+            env LITELLM_API_KEY="\${LITELLM_API_KEY:-dummy-key}" codex --profile "\$profile" "\$@"
             ;;
     esac
-
-    env LITELLM_API_KEY="\${LITELLM_API_KEY:-dummy-key}" codex --profile "\$profile" "\$@"
 }
 
 claude_runner() {
@@ -54,6 +71,10 @@ categorize_configs "configs"
 # Arrays to collect generated aliases by type
 declare -a local_mlx_aliases=()
 declare -a local_lmstudio_aliases=()
+declare -a local_ollama_aliases=()
+declare -a local_ollama_direct_aliases=()
+declare -a local_osaurus_aliases=()
+declare -a local_osaurus_direct_aliases=()
 declare -a remote_litellm_aliases=()
 declare -a remote_zai_aliases=()
 declare -a all_aliases=()
@@ -92,6 +113,54 @@ for entry in "${configs_local_lmstudio[@]}"; do
     fi
 done
 
+# Process local Ollama configs
+for entry in "${configs_local_ollama[@]}"; do
+    parse_config_entry "$entry" "config"
+    alias_command=$(generate_alias_command "$config_alias_name" "$config_runner_type" "$config_basename")
+    if [ $? -eq 0 ]; then
+        local_ollama_aliases+=("$alias_command")
+        all_aliases+=("$config_alias_name:$config_description")
+        codex_profile_id=$(build_codex_profile_id "$config_alias_name")
+        codex_profiles+=("$codex_profile_id|$config_alias_name|$config_description|$config_runner_type|$config_basename")
+    fi
+done
+
+# Process local Osaurus configs
+for entry in "${configs_local_osaurus[@]}"; do
+    parse_config_entry "$entry" "config"
+    alias_command=$(generate_alias_command "$config_alias_name" "$config_runner_type" "$config_basename")
+    if [ $? -eq 0 ]; then
+        local_osaurus_aliases+=("$alias_command")
+        all_aliases+=("$config_alias_name:$config_description")
+        codex_profile_id=$(build_codex_profile_id "$config_alias_name")
+        codex_profiles+=("$codex_profile_id|$config_alias_name|$config_description|$config_runner_type|$config_basename")
+    fi
+done
+
+# Process local Ollama Direct configs
+for entry in "${configs_local_ollama_direct[@]}"; do
+    parse_config_entry "$entry" "config"
+    alias_command=$(generate_alias_command "$config_alias_name" "$config_runner_type" "$config_basename")
+    if [ $? -eq 0 ]; then
+        local_ollama_direct_aliases+=("$alias_command")
+        all_aliases+=("$config_alias_name:$config_description")
+        codex_profile_id=$(build_codex_profile_id "$config_alias_name")
+        codex_profiles+=("$codex_profile_id|$config_alias_name|$config_description|$config_runner_type|$config_basename")
+    fi
+done
+
+# Process local Osaurus Direct configs
+for entry in "${configs_local_osaurus_direct[@]}"; do
+    parse_config_entry "$entry" "config"
+    alias_command=$(generate_alias_command "$config_alias_name" "$config_runner_type" "$config_basename")
+    if [ $? -eq 0 ]; then
+        local_osaurus_direct_aliases+=("$alias_command")
+        all_aliases+=("$config_alias_name:$config_description")
+        codex_profile_id=$(build_codex_profile_id "$config_alias_name")
+        codex_profiles+=("$codex_profile_id|$config_alias_name|$config_description|$config_runner_type|$config_basename")
+    fi
+done
+
 # Process remote LiteLLM configs
 for entry in "${configs_remote_litellm[@]}"; do
     parse_config_entry "$entry" "config"
@@ -123,6 +192,22 @@ done
     echo ""
     echo "# Local Models (LM Studio)"
     printf '%s\n' "${local_lmstudio_aliases[@]}"
+
+    echo ""
+    echo "# Local Models (Ollama)"
+    printf '%s\n' "${local_ollama_aliases[@]}"
+
+    echo ""
+    echo "# Local Models (Osaurus)"
+    printf '%s\n' "${local_osaurus_aliases[@]}"
+
+    echo ""
+    echo "# Local Models (Ollama Direct - for Codex)"
+    printf '%s\n' "${local_ollama_direct_aliases[@]}"
+
+    echo ""
+    echo "# Local Models (Osaurus Direct - for Codex)"
+    printf '%s\n' "${local_osaurus_direct_aliases[@]}"
 
     echo ""
     echo "# Remote Models (LiteLLM)"
@@ -186,6 +271,7 @@ done
     # Add help sections
     add_help_section "Local (MLX)" "🏠" "${local_mlx_aliases[@]}"
     add_help_section "Local (LM Studio)" "🏪" "${local_lmstudio_aliases[@]}"
+    add_help_section "Local (Osaurus)" "🦖" "${local_osaurus_aliases[@]}"
 
     if [ ${#remote_litellm_aliases[@]} -gt 0 ] || [ ${#remote_zai_aliases[@]} -gt 0 ]; then
         echo -n "echo '  ☁️  Remote:'; "
@@ -233,6 +319,10 @@ done
         # Categorize codex profiles by runner type
         declare -a codex_local_mlx=()
         declare -a codex_local_lmstudio=()
+        declare -a codex_local_ollama=()
+        declare -a codex_local_ollama_direct=()
+        declare -a codex_local_osaurus=()
+        declare -a codex_local_osaurus_direct=()
         declare -a codex_remote_litellm=()
 
         for codex_entry in "${codex_profiles[@]}"; do
@@ -243,6 +333,18 @@ done
                     ;;
                 "local_lmstudio")
                     codex_local_lmstudio+=("$codex_profile_id:$codex_description")
+                    ;;
+                "local_ollama")
+                    codex_local_ollama+=("$codex_profile_id:$codex_description")
+                    ;;
+                "local_ollama_direct")
+                    codex_local_ollama_direct+=("$codex_profile_id:$codex_description")
+                    ;;
+                "local_osaurus")
+                    codex_local_osaurus+=("$codex_profile_id:$codex_description")
+                    ;;
+                "local_osaurus_direct")
+                    codex_local_osaurus_direct+=("$codex_profile_id:$codex_description")
                     ;;
                 "remote_litellm")
                     codex_remote_litellm+=("$codex_profile_id:$codex_description")
@@ -270,6 +372,46 @@ done
             done
         fi
 
+        # Add local Ollama section
+        if [ ${#codex_local_ollama[@]} -gt 0 ]; then
+            echo -n "echo '  🦙 Local (Ollama):'; "
+            for codex_desc in "${codex_local_ollama[@]}"; do
+                codex_name="${codex_desc%%:*}"
+                description="${codex_desc#*:}"
+                echo -n "echo '      $codex_name - $description'; "
+            done
+        fi
+
+        # Add local Osaurus section
+        if [ ${#codex_local_osaurus[@]} -gt 0 ]; then
+            echo -n "echo '  🦖 Local (Osaurus):'; "
+            for codex_desc in "${codex_local_osaurus[@]}"; do
+                codex_name="${codex_desc%%:*}"
+                description="${codex_desc#*:}"
+                echo -n "echo '      $codex_name - $description'; "
+            done
+        fi
+
+        # Add local Ollama Direct section (for Codex)
+        if [ ${#codex_local_ollama_direct[@]} -gt 0 ]; then
+            echo -n "echo '  🎯 Local (Ollama Direct):'; "
+            for codex_desc in "${codex_local_ollama_direct[@]}"; do
+                codex_name="${codex_desc%%:*}"
+                description="${codex_desc#*:}"
+                echo -n "echo '      $codex_name - $description'; "
+            done
+        fi
+
+        # Add local Osaurus Direct section (for Codex)
+        if [ ${#codex_local_osaurus_direct[@]} -gt 0 ]; then
+            echo -n "echo '  🎯 Local (Osaurus Direct):'; "
+            for codex_desc in "${codex_local_osaurus_direct[@]}"; do
+                codex_name="${codex_desc%%:*}"
+                description="${codex_desc#*:}"
+                echo -n "echo '      $codex_name - $description'; "
+            done
+        fi
+
         # Add remote section
         if [ ${#codex_remote_litellm[@]} -gt 0 ]; then
             echo -n "echo '  ☁️  Remote:'; "
@@ -291,7 +433,7 @@ done
 chmod +x "$PROJECT_DIR/ai-aliases.sh"
 
 # Calculate totals
-total_aliases=$(( ${#local_mlx_aliases[@]} + ${#local_lmstudio_aliases[@]} + ${#remote_litellm_aliases[@]} + ${#remote_zai_aliases[@]} ))
+total_aliases=$(( ${#local_mlx_aliases[@]} + ${#local_lmstudio_aliases[@]} + ${#local_osaurus_aliases[@]} + ${#local_ollama_direct_aliases[@]} + ${#local_osaurus_direct_aliases[@]} + ${#remote_litellm_aliases[@]} + ${#remote_zai_aliases[@]} ))
 config_count=$(find "$CONFIGS_DIR" -name "*.yaml" -exec grep -l "alias_config:" {} \; | wc -l | tr -d ' ')
 
 echo "✅ Dynamic aliases created from $config_count config files!"
@@ -304,6 +446,18 @@ if [ ${#local_mlx_aliases[@]} -gt 0 ]; then
 fi
 if [ ${#local_lmstudio_aliases[@]} -gt 0 ]; then
     echo "   🏪 Local LM Studio Models: ${#local_lmstudio_aliases[@]}"
+fi
+if [ ${#local_ollama_aliases[@]} -gt 0 ]; then
+    echo "   🦙 Local Ollama Models: ${#local_ollama_aliases[@]}"
+fi
+if [ ${#local_osaurus_aliases[@]} -gt 0 ]; then
+    echo "   🦖 Local Osaurus Models: ${#local_osaurus_aliases[@]}"
+fi
+if [ ${#local_ollama_direct_aliases[@]} -gt 0 ]; then
+    echo "   🎯 Local Ollama Direct (Codex): ${#local_ollama_direct_aliases[@]}"
+fi
+if [ ${#local_osaurus_direct_aliases[@]} -gt 0 ]; then
+    echo "   🎯 Local Osaurus Direct (Codex): ${#local_osaurus_direct_aliases[@]}"
 fi
 if [ ${#remote_litellm_aliases[@]} -gt 0 ]; then
     echo "   ☁️  Remote LiteLLM Models: ${#remote_litellm_aliases[@]}"
