@@ -103,6 +103,23 @@ fi
 
 echo "✅ Python version: $PYTHON_VERSION"
 
+# Install PyYAML (required for config parsing)
+echo "📦 Installing PyYAML (required for config parsing)..."
+if python3 -c "import yaml" 2>/dev/null; then
+    echo "   ✅ PyYAML already installed"
+else
+    if install_with_pip 'pyyaml' "PyYAML"; then
+        true # Success
+    else
+        echo "   ⚠️  PyYAML installation failed - config parsing may fail"
+        if supports_break_system_packages; then
+            pip3 install --user --break-system-packages pyyaml || echo "   ❌ Fallback installation failed"
+        else
+            pip3 install --user pyyaml || echo "   ❌ Fallback installation failed"
+        fi
+    fi
+fi
+
 # Install LiteLLM
 echo "📦 Installing LiteLLM (required for all models)..."
 if python3 -c "import litellm" 2>/dev/null; then

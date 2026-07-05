@@ -7,11 +7,34 @@ SCRIPT_DIR="${SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[1]}")" && pwd)}"
 PROJECT_DIR="${PROJECT_DIR:-$(dirname "$SCRIPT_DIR")}"
 CONFIGS_DIR="${CONFIGS_DIR:-$PROJECT_DIR/configs}"
 
-# YAML parsing function
+# YAML parsing function (Simple regex-based - legacy)
 get_yaml_value() {
     local file="$1"
     local key="$2"
     grep "^[[:space:]]*$key:" "$file" | head -1 | cut -d: -f2- | sed 's/^[[:space:]]*//' | sed 's/"//g' | sed 's/[[:space:]]*$//'
+}
+
+# Robust YAML parsing using Python
+get_yaml_value_python() {
+    local file="$1"
+    local key_path="$2" # e.g. "mlx_config.model"
+    
+    python3 -c "
+import sys, yaml
+try:
+    with open('$file', 'r') as f:
+        data = yaml.safe_load(f)
+    keys = '$key_path'.split('.')
+    val = data
+    for k in keys:
+        if isinstance(val, list) and k.isdigit():
+            val = val[int(k)]
+        else:
+            val = val[k]
+    print(val)
+except Exception:
+    pass
+"
 }
 
 # Config metadata extraction - returns values via global variables
@@ -23,10 +46,11 @@ get_config_metadata() {
     fi
 
     # Set global variables (avoid associative arrays for compatibility)
-    CONFIG_NAME=$(get_yaml_value "$config_file" "name" || echo "Unknown")
-    CONFIG_RUNNER_TYPE=$(get_yaml_value "$config_file" "runner_type" || echo "unknown")
-    CONFIG_ALIAS_NAME=$(get_yaml_value "$config_file" "alias_name" || echo "")
-    CONFIG_DESCRIPTION=$(get_yaml_value "$config_file" "description" || echo "")
+    CONFIG_NAME=$(get_yaml_value_python "$config_file" "model_info.name" || echo "Unknown")
+    CONFIG_RUNNER_TYPE=$(get_yaml_value_python "$config_file" "alias_config.runner_type" || echo "unknown")
+    CONFIG_CODEX_RUNNER_TYPE=$(get_yaml_value_python "$config_file" "alias_config.codex_runner_type" || echo "")
+    CONFIG_ALIAS_NAME=$(get_yaml_value_python "$config_file" "alias_config.alias_name" || echo "")
+    CONFIG_DESCRIPTION=$(get_yaml_value_python "$config_file" "alias_config.description" || echo "")
 
     return 0
 }
@@ -39,39 +63,44 @@ get_runner_script() {
     case "$runner_type" in
         "local_mlx")
             echo "start-local.sh"
-            ;;
+            ;; 
         "local_lmstudio")
             echo "start-lmstudio.sh"
-            ;;
+            ;; 
         "local_osaurus")
             echo "start-osaurus.sh"
-            ;;
+            ;; 
         "local_osaurus_direct")
             echo "start-osaurus-direct.sh"
-            ;;
+            ;; 
         "local_ollama")
             echo "start-ollama.sh"
-            ;;
+            ;; 
         "local_ollama_direct")
             echo "start-ollama-direct.sh"
-            ;;
+            ;; 
         "remote_litellm")
             echo "start-remote.sh"
-            ;;
+            ;; 
         "remote_zai")
             # Handle Z.AI direct scripts
-            if [[ "$config_basename" == *"glm-4.5-zai.yaml" ]]; then
+            if [[ "$config_basename" == *"glm-4.5-zai.yaml" ]]
+            then
                 echo "claude-zai.sh"
-            elif [[ "$config_basename" == *"glm-4.5-air-zai.yaml" ]]; then
+            elif [[ "$config_basename" == *"glm-4.5-air-zai.yaml" ]]
+            then
                 echo "claude-zai.sh --air"
+            elif [[ "$config_basename" == *"glm-5.2-zai.yaml" ]]
+            then
+                echo "claude-zai.sh --glm5"
             else
                 echo "start-remote.sh"
             fi
-            ;;
+            ;; 
         *)
             echo "unknown"
             return 1
-            ;;
+            ;; 
     esac
 }
 
@@ -103,34 +132,34 @@ categorize_configs() {
                 fi
 
                 # Create config entry
-                local config_entry="$config_file|$config_basename|$CONFIG_NAME|$CONFIG_RUNNER_TYPE|$CONFIG_ALIAS_NAME|$CONFIG_DESCRIPTION"
+                local config_entry="$config_file|$config_basename|$CONFIG_NAME|$CONFIG_RUNNER_TYPE|$CONFIG_CODEX_RUNNER_TYPE|$CONFIG_ALIAS_NAME|$CONFIG_DESCRIPTION"
 
                 # Add to appropriate array
                 case "$CONFIG_RUNNER_TYPE" in
                     "local_mlx")
                         eval "${prefix}_local_mlx+=(\"\$config_entry\")"
-                        ;;
+                        ;; 
                     "local_lmstudio")
                         eval "${prefix}_local_lmstudio+=(\"\$config_entry\")"
-                        ;;
+                        ;; 
                     "local_ollama")
                         eval "${prefix}_local_ollama+=(\"\$config_entry\")"
-                        ;;
+                        ;; 
                     "local_ollama_direct")
                         eval "${prefix}_local_ollama_direct+=(\"\$config_entry\")"
-                        ;;
+                        ;; 
                     "local_osaurus")
                         eval "${prefix}_local_osaurus+=(\"\$config_entry\")"
-                        ;;
+                        ;; 
                     "local_osaurus_direct")
                         eval "${prefix}_local_osaurus_direct+=(\"\$config_entry\")"
-                        ;;
+                        ;; 
                     "remote_litellm")
                         eval "${prefix}_remote_litellm+=(\"\$config_entry\")"
-                        ;;
+                        ;; 
                     "remote_zai")
                         eval "${prefix}_remote_zai+=(\"\$config_entry\")"
-                        ;;
+                        ;; 
                 esac
             fi
         fi
@@ -144,12 +173,13 @@ parse_config_entry() {
     local entry="$1"
     local prefix="$2"
 
-    IFS='|' read -r file basename name runner_type alias_name description <<< "$entry"
+    IFS='|' read -r file basename name runner_type codex_runner_type alias_name description <<< "$entry"
 
     eval "${prefix}_file=\"\$file\""
     eval "${prefix}_basename=\"\$basename\""
     eval "${prefix}_name=\"\$name\""
     eval "${prefix}_runner_type=\"\$runner_type\""
+    eval "${prefix}_codex_runner_type=\"\$codex_runner_type\""
     eval "${prefix}_alias_name=\"\$alias_name\""
     eval "${prefix}_description=\"\$description\""
 }
@@ -167,26 +197,20 @@ generate_alias_command() {
         return 1
     fi
 
-    if [[ "$runner_type" == "remote_zai" && "$script_name" == "claude-zai.sh"* ]]; then
-        # Special handling for Z.AI direct scripts - use claude_runner
-        echo "alias $alias_name=\"claude_runner '\$AI_DIR/scripts/$script_name' ''\""
+    if [[ "$runner_type" == "remote_zai" && "$script_name" == "claude-zai.sh"* ]]
+    then
+        # Z.AI direct: invoke the script directly with its variant flag as a real
+        # argument. claude-zai.sh sets the direct env and execs claude itself, so
+        # it must not go through claude_runner (which points at the local proxy and
+        # would treat "claude-zai.sh --flag" as a single filename).
+        local zai_script="${script_name%% *}"
+        local zai_flag=""
+        [[ "$script_name" == *" "* ]] && zai_flag="${script_name#* }"
+        echo "alias $alias_name=\"'\$AI_DIR/scripts/$zai_script' $zai_flag\""
     else
         # Use claude_runner to start backend and launch Claude Code
         echo "alias $alias_name=\"claude_runner '\$AI_DIR/scripts/$script_name' '\$AI_DIR/configs/$config_basename'\""
     fi
-}
-
-# Count configs by type
-count_configs_by_type() {
-    local prefix="$1"
-
-    local mlx_count=$(eval "echo \${#${prefix}_local_mlx[@]}")
-    local lmstudio_count=$(eval "echo \${#${prefix}_local_lmstudio[@]}")
-    local osaurus_count=$(eval "echo \${#${prefix}_local_osaurus[@]}")
-    local litellm_count=$(eval "echo \${#${prefix}_remote_litellm[@]}")
-    local zai_count=$(eval "echo \${#${prefix}_remote_zai[@]}")
-
-    echo "mlx:$mlx_count lmstudio:$lmstudio_count osaurus:$osaurus_count litellm:$litellm_count zai:$zai_count"
 }
 
 # Logging functions
@@ -247,6 +271,64 @@ wait_for_port_free() {
     if is_port_in_use "$port"; then
         return 1
     fi
+    return 0
+}
+
+# Generic function to wait for a service URL to become available
+wait_for_service() {
+    local url="$1"
+    local service_name="$2"
+    local timeout="${3:-30}"
+    local check_payload="${4:-}" # Optional POST payload
+    
+    echo "⏳ Waiting for $service_name to be ready..."
+    for i in $(seq 1 "$timeout"); do
+        if [ -n "$check_payload" ]; then
+            if curl -s -X POST "$url" -H "Content-Type: application/json" -d "$check_payload" >/dev/null 2>&1;
+            then
+                echo "✅ $service_name is ready!"
+                return 0
+            fi
+        else
+            if curl -s "$url" >/dev/null 2>&1;
+            then
+                echo "✅ $service_name is ready!"
+                return 0
+            fi
+        fi
+        
+        if [ "$i" -eq "$timeout" ]; then
+            return 1
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+# Start LiteLLM proxy
+start_litellm_proxy() {
+    local config_file="$1"
+    local port="${2:-18080}"
+    local pid_file="${3:-litellm-proxy.pid}"
+    local log_file="${4:-litellm-proxy.log}"
+    
+    echo "🔄 Starting LiteLLM Proxy on port $port..."
+    
+    setup_python_env
+    load_env_file
+    
+    nohup python3 -c "
+import sys
+sys.argv = ['litellm', '--config', '$config_file', '--port', '$port']
+sys.path.insert(0, '$SCRIPT_DIR')
+import litellm_anthropic_patch  # fixes tool-call args dropped in Anthropic streaming
+from litellm import run_server
+run_server()
+" > "$log_file" 2>&1 &
+    local pid=$!
+    echo "$pid" > "$pid_file"
+    echo "$config_file" > current-config.txt
+    
     return 0
 }
 
@@ -327,6 +409,12 @@ stop_all_services() {
         fi
     fi
 
+    # Kill any remaining litellm processes (handles stale PID files)
+    if pgrep -f "litellm.*--config" > /dev/null 2>&1; then
+        pkill -f "litellm.*--config" 2>/dev/null || true
+        sleep 1
+    fi
+
     # Stop MLX Server
     if [ -f "mlx-server.pid" ]; then
         if stop_process_by_pidfile "mlx-server.pid" "MLX Server"; then
@@ -342,7 +430,8 @@ stop_all_services() {
         chmod +x "$lms_path"
 
         # Check if LM Studio server is running
-        if is_port_in_use 1234; then
+        if is_port_in_use 1234;
+        then
             log_with_time "📝 Stopping LM Studio server..."
             "$lms_path" server stop >/dev/null 2>&1 || true
             stopped=1

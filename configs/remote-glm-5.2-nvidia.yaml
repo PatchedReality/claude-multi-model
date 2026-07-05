@@ -1,0 +1,32 @@
+# NVIDIA NIM GLM-5.2 Configuration
+model_list:
+  - model_name: glm-5.2-nvidia
+    litellm_params:
+      model: nvidia_nim/z-ai/glm-5.2
+      api_key: ${NVIDIA_NIM_API_KEY}
+      additional_drop_params: ["output_config"]
+
+litellm_settings:
+  success_callback: []
+  failure_callback: []
+  request_timeout: 120
+  drop_params: true
+
+general_settings:
+  master_key: dummy-key
+  completion_model: glm-5.2-nvidia
+
+# Model info
+model_info:
+  name: "GLM-5.2 (NVIDIA NIM)"
+  type: "remote"
+  provider: "NVIDIA"
+  context_length: 1000000
+  capabilities: ["tool_calling", "reasoning", "coding", "vision"]
+  cost: "NVIDIA NIM pricing (free tier available)"
+
+# Alias configuration
+alias_config:
+  alias_name: "claude-remote-glm5-nvidia"
+  runner_type: "remote_litellm"
+  description: "GLM-5.2 via NVIDIA NIM (build.nvidia.com)"
