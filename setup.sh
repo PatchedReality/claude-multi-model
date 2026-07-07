@@ -75,13 +75,13 @@ if [[ "$PYTHON_MAJOR" -eq 3 ]] && [[ "$PYTHON_MINOR" -ge 9 ]]; then
     MLX_COMPATIBLE=true
 fi
 
-if [[ "$PYTHON_VERSION" < "3.9" ]]; then
+if [[ "$PYTHON_MAJOR" -lt 3 ]] || { [[ "$PYTHON_MAJOR" -eq 3 ]] && [[ "$PYTHON_MINOR" -lt 9 ]]; }; then
     echo "❌ Python 3.9+ required. Found: $PYTHON_VERSION"
     echo "   MLX requires Python 3.9+ and LiteLLM requires Python 3.8+"
     echo "   Please upgrade Python and try again."
     echo "   Recommended: brew install python@3.13"
     exit 1
-elif [[ "$PYTHON_VERSION" < "3.10" ]]; then
+elif [[ "$PYTHON_MAJOR" -eq 3 ]] && [[ "$PYTHON_MINOR" -lt 10 ]]; then
     echo "⚠️  Python 3.9 detected. Supported but 3.10+ recommended."
     echo "   Found: $PYTHON_VERSION"
     echo "   Note: Some pip features may be limited with older Python versions"
